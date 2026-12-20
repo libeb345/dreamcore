@@ -1,0 +1,24 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-only"
+
+[[mods]]
+modId = "dreamcore"
+version = "0.1.0"
+displayName = "Dream Crucible Core"
+authors = "libeb345"
+description = '''Framework for turning daytime experience into dream material: a memory registry, capture API, drowsiness economy, a text-dream narrator and settlement, all configurable. Content comes from add-on mods.'''
+
+[[dependencies.dreamcore]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.248,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.dreamcore]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
