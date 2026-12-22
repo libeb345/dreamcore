@@ -192,6 +192,36 @@ class EngineTest {
     }
 
     @Test
+    void aLureDecidesThePlaceAndIsNamedInTheScene() {
+        MemoryTag a = MemoryRegistry.get("alpha");
+        MemoryTag b = MemoryRegistry.get("delta");
+        DreamScript plain = DreamNarrator.narrate(new DreamRequest(List.of(a, b), true, 5, 21L, 2,
+                com.dreamcore.api.DreamTuning.DEFAULT));
+        // alpha is fire and dominates by strength, so without a lure the night lands there.
+        assertEquals("test_fire", plain.themeId());
+
+        DreamScript lured = DreamNarrator.narrate(new DreamRequest(List.of(a, b), true, 5, 21L, 2,
+                com.dreamcore.api.DreamTuning.DEFAULT)
+                .withLure(Affinity.HOME, Component.literal("一根骨头")));
+        assertEquals("unnamed_home", lured.themeId());
+        assertEquals(4, lured.pages().get(1).lines().size(), "a lure adds one line to the scene");
+        assertTrue(Lang.keys(lured).contains("dreamcore.line.lure"));
+        assertTrue(Lang.keys(lured).contains("dreamcore.journal.lure"));
+    }
+
+    @Test
+    void aSolvedReactionCarriesItsPairKeyForTheCodex() {
+        DreamScript script = DreamNarrator.narrate(request("alpha", "beta", true,
+                com.dreamcore.api.DreamTuning.DEFAULT, 3));
+        assertTrue(script.hasKnowledge());
+        assertEquals("alpha__beta", script.knowledgeKey());
+
+        DreamScript nap = DreamNarrator.narrate(request("alpha", "beta", false,
+                com.dreamcore.api.DreamTuning.DEFAULT, 3));
+        assertFalse(nap.hasKnowledge(), "a nap never solves a reaction");
+    }
+
+    @Test
     void emptyDreamFallsBackToTheVoidTheme() {
         DreamScript script = DreamNarrator.narrate(new DreamRequest(List.of(), false, 0, 42L, 1,
                 com.dreamcore.api.DreamTuning.DEFAULT));

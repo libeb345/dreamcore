@@ -4,7 +4,7 @@
 
 Framework for **Dream Crucible**: daytime experience is tagged as memories, sleeping turns them into a text dream, and waking up pays out knowledge (blueprints, coordinates, intel) instead of resources.
 
-`dreamcore` is the required base mod. It ships no content of its own: it provides the memory registry, capture API, drowsiness economy, text-dream narrator and settlement, dream screen, unlock tree, and configuration. Content comes from add-on mods.
+`dreamcore` is the required base mod. It ships no content of its own: it provides the memory registry, capture API, drowsiness economy, text-dream narrator and settlement, the dream screen, the pre-sleep memory picker, the knowledge codex, dream shards, the unlock tree, and configuration. Content comes from add-on mods.
 
 - Minecraft 1.21.1 / NeoForge 21.1.248+ / Java 21
 - Mod ID: `dreamcore`
@@ -17,7 +17,7 @@ Framework for **Dream Crucible**: daytime experience is tagged as memories, slee
 | Repository | Mod ID | Role |
 |---|---|---|
 | **dreamcore** (this repository) | `dreamcore` | Framework: registry, API, narration, settlement, UI, config |
-| [dreamcrucible](https://github.com/libeb345/dreamcrucible) | `dreamcrucible` | Content pack: 36 memories, 6 dream places, 31 reactions, dream dimension, 10 relics, trauma boss |
+| [dreamcrucible](https://github.com/libeb345/dreamcrucible) | `dreamcrucible` | Content pack: 36 memories, 6 dream places, 31 reactions, 17 blueprints, 18 lures, dream dimension, 10 relics, trauma boss |
 | [dreamcrucible-kubejs](https://github.com/libeb345/dreamcrucible-kubejs) | `dreamcrucible_kubejs` | KubeJS binding (`DreamCrucible`) |
 | [dreamcrucible-crt](https://github.com/libeb345/dreamcrucible-crt) | `dreamcrucible_crt` | CraftTweaker (ZenScript) integration |
 
@@ -40,6 +40,9 @@ The core starts cleanly on its own (`/dream` works, the memory library is empty)
 |---|---|---|
 | `/dream list` | player | Show memory library, residue, drowsiness, and each memory's strength and dream count |
 | `/dream journal` | player | Show recent dream journal lines |
+| `/dream choose` | player | Open the pre-sleep memory picker |
+| `/dream codex` | player | Open the knowledge codex (solved reactions, masked unknown ones, shard progress) |
+| `/dream shards` | player | Show shard and knowledge progress in chat |
 | `/dream now [deep\|nap]` | player | Open a dream immediately, ignoring the dreamer buff |
 | `/dream buff [seconds]` | player | Apply the Dreamer buff; sleeping while it lasts opens the dream screen |
 | `/dream unlocks` / `/dream unlock <key>` | player | View and buy unlocks with residue |

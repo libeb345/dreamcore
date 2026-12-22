@@ -40,11 +40,11 @@ public final class DreamNarrator {
         MemoryTag a = memories.isEmpty() ? null : memories.get(0);
         MemoryTag b = memories.size() < 2 ? null : memories.get(1);
 
-        DreamTheme theme = ThemeRegistry.get(dominant(a, b));
+        DreamTheme theme = ThemeRegistry.get(req.lure() != null ? req.lure() : dominant(a, b));
         List<DreamPage> pages = new ArrayList<>();
 
         pages.add(opening(a, b));
-        pages.add(new DreamPage(theme.name(), List.of(theme.line(0), theme.line(1), theme.line(2)), List.of()));
+        pages.add(new DreamPage(theme.name(), themeLines(theme, req), List.of()));
         pages.add(new DreamPage(line("page.material"), materials(a, b, rng), List.of()));
 
         if (req.deep()) {
@@ -56,10 +56,12 @@ public final class DreamNarrator {
 
         Component insight = null;
         Component hint = null;
+        String knowledgeKey = null;
         if (a != null && b != null) {
             Optional<Reaction> reaction = Reaction.find(a.id(), b.id());
             if (reaction.isPresent() && req.deep()) {
                 insight = reaction.get().productName();
+                knowledgeKey = reaction.get().pairKey();
             } else if (reaction.isPresent()) {
                 hint = Component.translatable(PREFIX + "hint.reaction", reaction.get().productName());
             } else if (req.tuning().hintsEnabled()) {
@@ -73,7 +75,24 @@ public final class DreamNarrator {
         int base = req.tuning().residueBase(req.deep()) + potencyBonus + (b != null ? 1 : 0);
         List<Component> journal = journal(req, a, b, theme, insight, hint);
 
-        return new DreamScript(req.deep(), theme.id(), theme.name(), pages, base, insight, hint, journal);
+        return new DreamScript(req.deep(), theme.id(), theme.name(), pages, base, insight, hint, journal,
+                knowledgeKey);
+    }
+
+    /** The scene is three lines; a lure adds one more, pointing the whole night at its family. */
+    private static List<Component> themeLines(DreamTheme theme, DreamRequest req) {
+        List<Component> lines = new ArrayList<>();
+        if (req.lure() != null) {
+            lines.add(Component.translatable(PREFIX + "line.lure", offering(req)));
+        }
+        lines.add(theme.line(0));
+        lines.add(theme.line(1));
+        lines.add(theme.line(2));
+        return lines;
+    }
+
+    private static Component offering(DreamRequest req) {
+        return req.offering() != null ? req.offering() : req.lure().displayName();
     }
 
     private static DreamPage opening(MemoryTag a, MemoryTag b) {
@@ -136,6 +155,9 @@ public final class DreamNarrator {
     private static List<Component> journal(DreamRequest req, MemoryTag a, MemoryTag b, DreamTheme theme,
                                            Component insight, Component hint) {
         List<Component> log = new ArrayList<>();
+        if (req.lure() != null) {
+            log.add(Component.translatable(PREFIX + "journal.lure", offering(req)));
+        }
         if (a == null) {
             log.add(Component.translatable(PREFIX + "journal.empty", req.day()));
             return log;

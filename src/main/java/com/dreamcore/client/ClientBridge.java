@@ -17,6 +17,20 @@ public final class ClientBridge {
         Minecraft.getInstance().setScreen(new DreamScreen(payload));
     }
 
+    public static void openOffer(ModPayloads.OfferPayload payload) {
+        Minecraft.getInstance().setScreen(new SelectionScreen(payload));
+    }
+
+    public static void closeOffer() {
+        if (Minecraft.getInstance().screen instanceof SelectionScreen) {
+            Minecraft.getInstance().setScreen(null);
+        }
+    }
+
+    public static void openCodex(ModPayloads.CodexPayload payload) {
+        Minecraft.getInstance().setScreen(new CodexScreen(payload));
+    }
+
     public static void closeDream(ModPayloads.SettlePayload payload) {
         if (Minecraft.getInstance().screen instanceof DreamScreen) {
             Minecraft.getInstance().setScreen(null);

@@ -1,7 +1,9 @@
 package com.dreamcore.narration;
 
 import com.dreamcore.api.DreamTuning;
+import com.dreamcore.content.Affinity;
 import com.dreamcore.content.MemoryTag;
+import net.minecraft.network.chat.Component;
 
 import java.util.Collection;
 import java.util.List;
@@ -12,6 +14,10 @@ import java.util.List;
  *
  * <p>{@code known} is the player's whole library. Hints only use it to avoid naming material the
  * player already holds, so a night never closes on advice they cannot act on.
+ *
+ * <p>{@code lure} is the family of whatever was left at the pillow: it decides the place the dream
+ * lands in, whatever the material would have chosen. {@code offering} is how that thing is named to
+ * the player.
  */
 public record DreamRequest(
         List<MemoryTag> memories,
@@ -20,7 +26,9 @@ public record DreamRequest(
         long seed,
         long day,
         DreamTuning tuning,
-        Collection<String> known) {
+        Collection<String> known,
+        Affinity lure,
+        Component offering) {
 
     public DreamRequest {
         memories = List.copyOf(memories);
@@ -31,7 +39,17 @@ public record DreamRequest(
     /** A request that knows nothing beyond its own two memories; used by tests and previews. */
     public DreamRequest(List<MemoryTag> memories, boolean deep, int potency, long seed, long day,
                         DreamTuning tuning) {
-        this(memories, deep, potency, seed, day, tuning, List.of());
+        this(memories, deep, potency, seed, day, tuning, List.of(), null, null);
+    }
+
+    public DreamRequest(List<MemoryTag> memories, boolean deep, int potency, long seed, long day,
+                        DreamTuning tuning, Collection<String> known) {
+        this(memories, deep, potency, seed, day, tuning, known, null, null);
+    }
+
+    /** The same night, with an offering at the pillow steering it toward one family. */
+    public DreamRequest withLure(Affinity affinity, Component offering) {
+        return new DreamRequest(memories, deep, potency, seed, day, tuning, known, affinity, offering);
     }
 
     public static DreamRequest of(List<MemoryTag> memories, boolean deep, int potency, long seed, long day) {

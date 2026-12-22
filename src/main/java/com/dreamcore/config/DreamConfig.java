@@ -89,6 +89,22 @@ public final class DreamConfig {
         return COMMON_SPEC.isLoaded() ? COMMON.wakeCooldownTicks.get() : 40;
     }
 
+    public static boolean selectionEnabled() {
+        return !COMMON_SPEC.isLoaded() || COMMON.selectionEnabled.get();
+    }
+
+    public static int selectionTimeoutSeconds() {
+        return COMMON_SPEC.isLoaded() ? COMMON.selectionTimeoutSeconds.get() : 90;
+    }
+
+    public static int shardsPerMemory() {
+        return COMMON_SPEC.isLoaded() ? COMMON.shardsPerMemory.get() : 3;
+    }
+
+    public static int shardsPerFailedDeepDream() {
+        return COMMON_SPEC.isLoaded() ? COMMON.shardsPerFailedDeepDream.get() : 1;
+    }
+
     public static int shownPages() {
         return COMMON_SPEC.isLoaded() ? COMMON.shownPages.get() : 2;
     }
@@ -119,6 +135,18 @@ public final class DreamConfig {
 
     public static double frameInterruptDistance() {
         return COMMON_SPEC.isLoaded() ? COMMON.frameInterruptDistance.get() : 3.0;
+    }
+
+    public static boolean leadsEnabled() {
+        return !COMMON_SPEC.isLoaded() || COMMON.leadsEnabled.get();
+    }
+
+    public static int leadArriveRadius() {
+        return COMMON_SPEC.isLoaded() ? COMMON.leadArriveRadius.get() : 24;
+    }
+
+    public static int leadShardsOnArrival() {
+        return COMMON_SPEC.isLoaded() ? COMMON.leadShardsOnArrival.get() : 1;
     }
 
     public static boolean verboseLogging() {
@@ -170,11 +198,18 @@ public final class DreamConfig {
         public final ModConfigSpec.IntValue dreamerBuffSeconds;
         public final ModConfigSpec.IntValue shownPages;
         public final ModConfigSpec.IntValue journalCap;
+        public final ModConfigSpec.BooleanValue selectionEnabled;
+        public final ModConfigSpec.IntValue selectionTimeoutSeconds;
+        public final ModConfigSpec.IntValue shardsPerMemory;
+        public final ModConfigSpec.IntValue shardsPerFailedDeepDream;
         public final ModConfigSpec.IntValue frameHeadingStayTicks;
         public final ModConfigSpec.IntValue frameLineStayTicks;
         public final ModConfigSpec.IntValue frameFadeInTicks;
         public final ModConfigSpec.IntValue frameFadeOutTicks;
         public final ModConfigSpec.DoubleValue frameInterruptDistance;
+        public final ModConfigSpec.BooleanValue leadsEnabled;
+        public final ModConfigSpec.IntValue leadArriveRadius;
+        public final ModConfigSpec.IntValue leadShardsOnArrival;
         public final ModConfigSpec.BooleanValue verboseLogging;
 
         Common(ModConfigSpec.Builder builder) {
@@ -185,6 +220,12 @@ public final class DreamConfig {
             commandsEnabled = builder
                     .comment("Register the /dream command.")
                     .define("commandsEnabled", true);
+            selectionEnabled = builder
+                    .comment("Open a picker before a dream so the player chooses which memories go in.")
+                    .define("selectionEnabled", true);
+            selectionTimeoutSeconds = builder
+                    .comment("Seconds the picker waits before the night starts with the strongest memories.")
+                    .defineInRange("selectionTimeoutSeconds", 90, 5, 600);
             maxMemoriesPerDream = builder
                     .comment("How many memories one dream may be built from.")
                     .defineInRange("maxMemoriesPerDream", 2, 1, 4);
@@ -223,6 +264,12 @@ public final class DreamConfig {
             freshnessDecay = builder
                     .comment("Strength multiplier applied each time a memory is used in a dream.")
                     .defineInRange("freshnessDecay", 0.75, 0.1, 1.0);
+            shardsPerMemory = builder
+                    .comment("Shards needed to assemble one memory the player never lived through.")
+                    .defineInRange("shardsPerMemory", 3, 1, 64);
+            shardsPerFailedDeepDream = builder
+                    .comment("Shards a deep dream pays when its two memories did not react.")
+                    .defineInRange("shardsPerFailedDeepDream", 1, 0, 64);
             hintsOnFailedPair = builder
                     .comment("When a dream combination has no reaction, hint at the missing memory.")
                     .define("hintsOnFailedPair", true);
@@ -245,6 +292,18 @@ public final class DreamConfig {
                     .defineInRange("frameFadeOutTicks", 6, 0, 200);
             frameInterruptDistance = builder.comment("Moving this far cancels the dream told in the title layer.")
                     .defineInRange("frameInterruptDistance", 3.0, 0.5, 64.0);
+            builder.pop();
+
+            builder.push("leads");
+            leadsEnabled = builder
+                    .comment("Whether a coordinate is paid off with a real place the player can walk to.")
+                    .define("enabled", true);
+            leadArriveRadius = builder
+                    .comment("How close to a place the dream named counts as having got there.")
+                    .defineInRange("arriveRadius", 24, 2, 256);
+            leadShardsOnArrival = builder
+                    .comment("Shards found on the spot; shards assemble into memories the player never lived.")
+                    .defineInRange("shardsOnArrival", 1, 0, 16);
             builder.pop();
 
             verboseLogging = builder.comment("Log every memory award and settlement.").define("verboseLogging", false);

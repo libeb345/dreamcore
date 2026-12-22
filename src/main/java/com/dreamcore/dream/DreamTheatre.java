@@ -71,7 +71,14 @@ public final class DreamTheatre {
 
     /** Stops the sequence and takes the leftover title off the screen. */
     public static void stop(ServerPlayer player) {
-        if (SHOWING.remove(player.getUUID()) != null && player.connection != null) {
+        if (SHOWING.remove(player.getUUID()) != null) {
+            clearTitles(player);
+        }
+    }
+
+    /** Only the title layer is cleared here; the queue is the tick loop's to edit. */
+    private static void clearTitles(ServerPlayer player) {
+        if (player.connection != null) {
             player.connection.send(new ClientboundClearTitlesPacket(true));
         }
     }
@@ -100,7 +107,9 @@ public final class DreamTheatre {
                 continue;
             }
             if (showing.stage.interruptible() && interrupted(player, showing)) {
-                stop(player);
+                // Removing from SHOWING here would bump the map's mod count and make the very next
+                // it.remove() throw; the iterator is the only thing allowed to edit the map.
+                clearTitles(player);
                 it.remove();
                 continue;
             }
@@ -146,9 +155,7 @@ public final class DreamTheatre {
         if (showing.next >= showing.stage.frames().size()) {
             showing.stage = null;
             if (showing.stages.isEmpty()) {
-                if (player.connection != null) {
-                    player.connection.send(new ClientboundClearTitlesPacket(true));
-                }
+                clearTitles(player);
                 return false;
             }
             startStage(player, showing);

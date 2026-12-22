@@ -49,7 +49,16 @@ public final class ScriptBridge {
 
     public static void addReaction(String a, String b, String theme, String product, String kind) {
         if (!MemoryRegistry.has(a) || !MemoryRegistry.has(b)) {
+            com.dreamcore.DreamCore.LOGGER.warn(
+                    "ignoring reaction {}/{}: one of the two memories is not registered", a, b);
             return;
+        }
+        if (com.dreamcore.registry.ThemeRegistry.byId(theme).isEmpty()) {
+            // Scripts cannot register dream places, only point at the ones a content mod shipped, so a
+            // display name here is the usual mistake: the codex would otherwise show it untranslated.
+            com.dreamcore.DreamCore.LOGGER.warn(
+                    "reaction {}/{} names dream place '{}', which is not registered; the codex will show it as-is",
+                    a, b, theme);
         }
         Reaction.register(new Reaction(a, b, theme, product, Reaction.Kind.byId(kind)));
     }
@@ -68,6 +77,33 @@ public final class ScriptBridge {
             out.add(reaction.a() + " + " + reaction.b() + " -> " + reaction.product());
         }
         return out;
+    }
+
+    /** Opens the memory picker for a player; false when there is no client to draw it. */
+    public static boolean choose(MinecraftServer server, String playerName) {
+        ServerPlayer player = find(server, playerName);
+        return player != null && DreamCoreApi.offerSelection(player);
+    }
+
+    public static int shards(MinecraftServer server, String playerName) {
+        ServerPlayer player = find(server, playerName);
+        return player == null ? -1 : DreamCoreApi.shards(player);
+    }
+
+    /** Adds dream shards and returns how many memories they assembled into. */
+    public static int addShards(MinecraftServer server, String playerName, int amount) {
+        ServerPlayer player = find(server, playerName);
+        return player == null ? -1 : DreamCoreApi.addShards(player, amount);
+    }
+
+    /** Whether this player has solved the reaction between two memories. */
+    public static boolean knows(MinecraftServer server, String playerName, String a, String b) {
+        ServerPlayer player = find(server, playerName);
+        if (player == null) {
+            return false;
+        }
+        return Reaction.find(a, b).map(reaction -> DreamCoreApi.knowsKnowledge(player, reaction.pairKey()))
+                .orElse(false);
     }
 
     public static int residue(MinecraftServer server, String playerName) {

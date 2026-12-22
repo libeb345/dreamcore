@@ -87,6 +87,21 @@ public record Reaction(String a, String b, String theme, String product, Kind pr
     }
 
     /**
+     * The reaction behind a stored knowledge key ({@code a__b}). Memory ids never contain a double
+     * underscore, so the first one separates the two halves.
+     */
+    public static Optional<Reaction> byKey(String pairKey) {
+        if (pairKey == null) {
+            return Optional.empty();
+        }
+        int split = pairKey.indexOf("__");
+        if (split <= 0 || split + 2 >= pairKey.length()) {
+            return Optional.empty();
+        }
+        return find(pairKey.substring(0, split), pairKey.substring(split + 2));
+    }
+
+    /**
      * For a pair with no reaction, name one missing memory that would have reacted with something the
      * player is holding. Without this, the majority of pairs are dead ends and nobody learns the table.
      */

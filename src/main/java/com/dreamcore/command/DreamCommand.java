@@ -6,6 +6,7 @@ import com.dreamcore.api.DreamUpgrade;
 import com.dreamcore.config.DreamConfig;
 import com.dreamcore.data.PlayerDreamData;
 import com.dreamcore.dream.DreamService;
+import com.dreamcore.dream.Leads;
 import com.dreamcore.registry.DreamEffects;
 import com.dreamcore.registry.MemoryRegistry;
 import com.dreamcore.content.MemoryTag;
@@ -23,6 +24,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.List;
+import java.util.Optional;
 
 /** {@code /dream} — inspect the library, force a night, grant material while testing. */
 @EventBusSubscriber(modid = DreamCore.MODID)
@@ -39,6 +41,12 @@ public final class DreamCommand {
         event.getDispatcher().register(Commands.literal("dream")
                 .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
                 .then(Commands.literal("journal").executes(ctx -> journal(ctx.getSource())))
+                .then(Commands.literal("choose").executes(ctx -> choose(ctx.getSource())))
+                .then(Commands.literal("codex").executes(ctx -> codex(ctx.getSource())))
+                .then(Commands.literal("shards").executes(ctx -> shards(ctx.getSource())))
+                .then(Commands.literal("lead").executes(ctx -> lead(ctx.getSource())))
+                .then(Commands.literal("ask").executes(ctx -> ask(ctx.getSource())))
+                .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
                 .then(Commands.literal("now")
                         .executes(ctx -> begin(ctx.getSource(), null))
                         .then(Commands.literal("deep").executes(ctx -> begin(ctx.getSource(), true)))
@@ -98,6 +106,124 @@ public final class DreamCommand {
         }
         lines.forEach(line -> source.sendSuccess(() -> line.copy().withStyle(ChatFormatting.GRAY), false));
         return lines.size();
+    }
+
+    /** Opens the picker without a bed; the same path a dreamer buff takes when falling asleep. */
+    private static int choose(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        return DreamService.offer(player) ? 1 : 0;
+    }
+
+    private static int codex(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        com.dreamcore.dream.Codex.open(player);
+        return 1;
+    }
+
+    private static int shards(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        PlayerDreamData data = PlayerDreamData.load(player);
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.shards",
+                        data.shards(), DreamConfig.shardsPerMemory(), data.knowledge().size(),
+                        com.dreamcore.registry.Reaction.size())
+                .withStyle(ChatFormatting.GRAY), false);
+        return data.shards();
+    }
+
+    /** Every place a dream pointed at, with the walk to it from where the player is standing. */
+    private static int lead(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        List<PlayerDreamData.Lead> leads = PlayerDreamData.load(player).leads();
+        if (leads.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("dreamcore.cmd.lead.empty")
+                    .withStyle(ChatFormatting.GRAY), false);
+            return 0;
+        }
+        long unvisited = leads.stream().filter(lead -> !lead.visited()).count();
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.lead.header", leads.size(), unvisited)
+                .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        for (PlayerDreamData.Lead lead : leads) {
+            source.sendSuccess(() -> Leads.line(lead, player).copy().withStyle(
+                    lead.visited() ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY), false);
+        }
+        return leads.size();
+    }
+
+    /**
+     * Spends one unanswered piece of intel on a pairing the player has not solved: the dream names a
+     * memory they hold and the one that would react with it. A question is only spent when there is
+     * something to say, so asking early never wastes one.
+     */
+    private static int ask(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        PlayerDreamData data = PlayerDreamData.load(player);
+        if (data.questions() <= 0) {
+            source.sendSuccess(() -> Component.translatable("dreamcore.cmd.ask.none")
+                    .withStyle(ChatFormatting.GRAY), false);
+            return 0;
+        }
+        Optional<Leads.Advice> advice = Leads.ask(data.known(), data.knowledge(), player.getRandom());
+        if (advice.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("dreamcore.cmd.ask.nothing")
+                    .withStyle(ChatFormatting.GRAY), false);
+            return 0;
+        }
+        data.spendQuestion();
+        data.save(player);
+        source.sendSuccess(() -> advice.get().line().copy().withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.ask.left", data.questions())
+                .withStyle(ChatFormatting.DARK_GRAY), false);
+        return 1;
+    }
+
+    /**
+     * Why a night will or will not start, straight from the flags the server keeps. This is the first
+     * place to look when a pack says "sleeping does nothing": every gate is named, and none of them is
+     * a guess from the outside.
+     */
+    private static int status(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        PlayerDreamData data = PlayerDreamData.load(player);
+        Component lure = DreamService.lureOffering(player);
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.status.busy",
+                        yes(DreamService.isBusy(player)), yes(DreamService.isDreaming(player)),
+                        yes(DreamService.isSelecting(player)), yes(DreamService.hasTextNight(player)),
+                        yes(DreamService.inRun(player)), yes(DreamCoreApi.hasParkedDream(player)))
+                .withStyle(ChatFormatting.GRAY), false);
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.status.sleep",
+                        data.drowsiness(), DreamConfig.drowsinessMax(), DreamConfig.deepSleepThreshold(),
+                        yes(data.canDreamDeep()), yes(DreamConfig.captureEnabled()))
+                .withStyle(ChatFormatting.GRAY), false);
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.status.lure",
+                        lure == null ? Component.translatable("dreamcore.cmd.status.none") : lure)
+                .withStyle(ChatFormatting.DARK_GRAY), false);
+        long unvisited = data.leads().stream().filter(lead -> !lead.visited()).count();
+        source.sendSuccess(() -> Component.translatable("dreamcore.cmd.status.leads",
+                        data.leads().size(), unvisited, data.questions())
+                .withStyle(ChatFormatting.DARK_GRAY), false);
+        return 1;
+    }
+
+    private static Component yes(boolean value) {
+        return Component.translatable(value ? "dreamcore.cmd.status.yes" : "dreamcore.cmd.status.no");
     }
 
     private static int begin(CommandSourceStack source, Boolean deep) {

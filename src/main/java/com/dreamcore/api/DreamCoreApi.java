@@ -71,6 +71,14 @@ public final class DreamCoreApi {
         DreamService.setLauncher(launcher);
     }
 
+    /**
+     * Tells the core that a walkable night is being played, so the drowsiness clock, the picker and the
+     * "already dreaming" guard all treat the player as busy until it says otherwise.
+     */
+    public static void setRunInProgress(ServerPlayer player, boolean running) {
+        DreamService.setRunInProgress(player, running);
+    }
+
     /** Pay out the dream currently parked behind a run. Returns the residue granted. */
     public static int settleDream(ServerPlayer player, int extraResidue, boolean failure) {
         return com.dreamcore.dream.DreamSettlement.settle(player, extraResidue, failure);
@@ -86,6 +94,41 @@ public final class DreamCoreApi {
 
     public static PlayerDreamData data(ServerPlayer player) {
         return PlayerDreamData.load(player);
+    }
+
+    /** Opens the memory picker; without a screen-capable client this is just a night. */
+    public static boolean offerSelection(ServerPlayer player) {
+        return DreamService.offer(player);
+    }
+
+    /**
+     * Records what the content layer found at the pillow. The next night lands in that family and
+     * names the offering in its opening scene.
+     */
+    public static void setLure(ServerPlayer player, com.dreamcore.content.Affinity affinity,
+                               Component offering) {
+        DreamService.setLure(player, affinity, offering);
+    }
+
+    /**
+     * Adds dream shards; every complete set assembles into a memory the player never lived through.
+     *
+     * @return how many memories were assembled
+     */
+    public static int addShards(ServerPlayer player, int amount) {
+        PlayerDreamData data = PlayerDreamData.load(player);
+        data.addShards(Math.max(0, amount));
+        int assembled = com.dreamcore.dream.Shards.assemble(player, data);
+        data.save(player);
+        return assembled;
+    }
+
+    public static int shards(ServerPlayer player) {
+        return PlayerDreamData.load(player).shards();
+    }
+
+    public static boolean knowsKnowledge(ServerPlayer player, String pairKey) {
+        return PlayerDreamData.load(player).knowsKnowledge(pairKey);
     }
 
     public static Optional<Reaction> reaction(String a, String b) {

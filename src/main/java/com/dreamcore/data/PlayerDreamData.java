@@ -3,6 +3,7 @@ package com.dreamcore.data;
 import com.dreamcore.api.DreamTuning;
 import com.dreamcore.config.DreamConfig;
 import com.dreamcore.registry.MemoryRegistry;
+import com.dreamcore.content.Affinity;
 import com.dreamcore.content.MemoryTag;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -36,15 +38,52 @@ public final class PlayerDreamData {
     public static final String ROOT = "dreamcore";
     /** Ticks in one Minecraft day; the unit every "per day" counter is expressed in. */
     public static final long TICKS_PER_DAY = 24000L;
+    /** Plenty for one coordinate per knowledge entry; the cap only stops a runaway script. */
+    private static final int MAX_LEADS = 32;
     private static final Map<UUID, PlayerDreamData> CACHE = new HashMap<>();
 
     private final Map<String, Integer> memories = new LinkedHashMap<>();
     private final List<Component> journal = new ArrayList<>();
     private final Set<String> unlocks = new LinkedHashSet<>();
+    /** Reaction pair keys this player has solved in a deep dream; the codex reads these. */
+    private final Set<String> knowledge = new LinkedHashSet<>();
     private int residue;
+    /** Shards of half-remembered nights; enough of them assemble into one whole memory. */
+    private int shards;
     private int drowsiness;
     private long lastDreamDay = -1;
     private int sleepStreak;
+    /**
+     * Places a dream pointed at. A coordinate is knowledge only if it names somewhere real, so the
+     * resolved position is kept here and the codex, {@code /dream lead} and the arrival check all read
+     * this one list.
+     */
+    private final List<Lead> leads = new ArrayList<>();
+    /** Intel the dream has not finished telling: each one is worth a question about the library. */
+    private int questions;
+
+    /**
+     * A place the waking world can be walked to.
+     *
+     * @param key       reaction pair key that produced it; also the codex row it belongs to
+     * @param dimension dimension id the position is in
+     * @param label     translation key naming the thing that was found, or blank when unnamed
+     * @param visited   true once the player has actually stood there
+     */
+    public record Lead(String key, String dimension, int x, int y, int z, String label, boolean visited) {
+
+        public Lead {
+            label = label == null ? "" : label;
+        }
+
+        public Lead asVisited() {
+            return new Lead(key, dimension, x, y, z, label, true);
+        }
+
+        public boolean inDimension(String other) {
+            return dimension != null && dimension.equals(other);
+        }
+    }
 
     /** Which day a raw {@code getDayTime()} value belongs to. */
     public static long dayOf(long dayTime) {
@@ -135,6 +174,22 @@ public final class PlayerDreamData {
         for (int i = 0; i < unlocked.size(); i++) {
             data.unlocks.add(unlocked.getString(i));
         }
+        data.shards = Math.max(0, root.getInt("shards"));
+        ListTag known = root.getList("knowledge", Tag.TAG_STRING);
+        for (int i = 0; i < known.size(); i++) {
+            data.knowledge.add(known.getString(i));
+        }
+        data.questions = Math.max(0, root.getInt("questions"));
+        ListTag places = root.getList("leads", Tag.TAG_COMPOUND);
+        for (int i = 0; i < places.size(); i++) {
+            CompoundTag place = places.getCompound(i);
+            String key = place.getString("key");
+            if (key.isBlank()) {
+                continue;
+            }
+            data.putLead(new Lead(key, place.getString("dim"), place.getInt("x"), place.getInt("y"),
+                    place.getInt("z"), place.getString("label"), place.getBoolean("visited")));
+        }
         return data;
     }
 
@@ -165,6 +220,24 @@ public final class PlayerDreamData {
         ListTag unlocked = new ListTag();
         unlocks.forEach(key -> unlocked.add(StringTag.valueOf(key)));
         root.put("unlocks", unlocked);
+        root.putInt("shards", shards);
+        ListTag known = new ListTag();
+        knowledge.forEach(key -> known.add(StringTag.valueOf(key)));
+        root.put("knowledge", known);
+        root.putInt("questions", questions);
+        ListTag places = new ListTag();
+        for (Lead lead : leads) {
+            CompoundTag place = new CompoundTag();
+            place.putString("key", lead.key());
+            place.putString("dim", lead.dimension() == null ? "" : lead.dimension());
+            place.putInt("x", lead.x());
+            place.putInt("y", lead.y());
+            place.putInt("z", lead.z());
+            place.putString("label", lead.label());
+            place.putBoolean("visited", lead.visited());
+            places.add(place);
+        }
+        root.put("leads", places);
         return root;
     }
 
@@ -234,6 +307,14 @@ public final class PlayerDreamData {
 
     /** Strongest material first; ties go to the memory dreamed about least. */
     public List<MemoryTag> topMemories(int limit, DreamTuning tuning) {
+        return topMemories(limit, tuning, null);
+    }
+
+    /**
+     * Strongest material first, except that a lure at the pillow pulls its own family to the front:
+     * the offering decides what the night is about before strength gets a say.
+     */
+    public List<MemoryTag> topMemories(int limit, DreamTuning tuning, Affinity preferred) {
         List<MemoryTag> tags = new ArrayList<>();
         for (String id : memories.keySet()) {
             MemoryTag tag = MemoryRegistry.get(id);
@@ -242,7 +323,8 @@ public final class PlayerDreamData {
             }
         }
         tags.sort(Comparator
-                .comparingInt((MemoryTag tag) -> effectiveStrength(tag, tuning)).reversed()
+                .comparingInt((MemoryTag tag) -> preferred != null && tag.affinity() == preferred ? 0 : 1)
+                .thenComparing(Comparator.comparingInt((MemoryTag tag) -> effectiveStrength(tag, tuning)).reversed())
                 .thenComparingInt(tag -> uses(tag.id()))
                 .thenComparing(MemoryTag::id));
         return tags.subList(0, Math.min(limit, tags.size()));
@@ -250,6 +332,11 @@ public final class PlayerDreamData {
 
     public List<MemoryTag> allMemories() {
         return topMemories(memories.size(), DreamTuning.DEFAULT);
+    }
+
+    /** The whole library in the order the configured freshness rule would pick it. */
+    public List<MemoryTag> allMemories(DreamTuning tuning) {
+        return topMemories(memories.size(), tuning);
     }
 
     public int residue() {
@@ -286,6 +373,16 @@ public final class PlayerDreamData {
         return sleepStreak;
     }
 
+    /**
+     * Whether the drowsiness this player has actually pays for a deep night.
+     *
+     * <p>One place decides this, so the picker's lock, the bed's own choice and the server's check of
+     * the picker's answer can never disagree.
+     */
+    public boolean canDreamDeep() {
+        return !DreamConfig.drowsinessEnabled() || drowsiness >= DreamConfig.deepSleepThreshold();
+    }
+
     public void addJournal(List<Component> lines) {
         for (Component line : lines) {
             if (line != null && !line.getString().isBlank()) {
@@ -319,11 +416,96 @@ public final class PlayerDreamData {
         return unlocks.contains("third_slot") ? 1 : 0;
     }
 
+    public int shards() {
+        return shards;
+    }
+
+    public void addShards(int amount) {
+        shards = Math.max(0, shards + amount);
+    }
+
+    /** @return true when the shards were there to take */
+    public boolean takeShards(int amount) {
+        if (shards < amount) {
+            return false;
+        }
+        shards -= amount;
+        return true;
+    }
+
+    /** Every reaction pair this player has solved. */
+    public Set<String> knowledge() {
+        return Set.copyOf(knowledge);
+    }
+
+    public boolean knowsKnowledge(String pairKey) {
+        return pairKey != null && knowledge.contains(pairKey);
+    }
+
+    /** @return true when this knowledge is new; a repeated night does not count twice */
+    public boolean learn(String pairKey) {
+        return pairKey != null && knowledge.add(pairKey);
+    }
+
     public boolean spendResidue(int cost) {
         if (residue < cost) {
             return false;
         }
         residue -= cost;
+        return true;
+    }
+
+    /** Every place a dream has pointed at, oldest first. */
+    public List<Lead> leads() {
+        return List.copyOf(leads);
+    }
+
+    public Optional<Lead> lead(String key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+        return leads.stream().filter(lead -> lead.key().equals(key)).findFirst();
+    }
+
+    /** Records where a coordinate actually is; a second answer for the same knowledge replaces it. */
+    public void putLead(Lead lead) {
+        if (lead == null || lead.key() == null || lead.key().isBlank()) {
+            return;
+        }
+        leads.removeIf(existing -> existing.key().equals(lead.key()));
+        leads.add(lead);
+        while (leads.size() > MAX_LEADS) {
+            leads.remove(0);
+        }
+    }
+
+    /** @return true when this lead had not been reached before */
+    public boolean visitLead(String key) {
+        for (int i = 0; i < leads.size(); i++) {
+            Lead lead = leads.get(i);
+            if (lead.key().equals(key) && !lead.visited()) {
+                leads.set(i, lead.asVisited());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Intel not yet turned into an answer. */
+    public int questions() {
+        return questions;
+    }
+
+    public void addQuestions(int amount) {
+        questions = Math.max(0, questions + amount);
+    }
+
+    /** @return true when a question was there to spend */
+    public boolean spendQuestion() {
+        if (questions <= 0) {
+            return false;
+        }
+        questions--;
         return true;
     }
 }

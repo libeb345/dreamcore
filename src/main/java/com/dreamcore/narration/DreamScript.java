@@ -20,15 +20,27 @@ public record DreamScript(
         int baseResidue,
         Component insight,
         Component hint,
-        List<Component> journal) {
+        List<Component> journal,
+        String knowledgeKey) {
 
     public DreamScript {
         pages = List.copyOf(pages);
         journal = List.copyOf(journal);
     }
 
+    /** A night that solves nothing, for previews and frame tests. */
+    public DreamScript(boolean deep, String themeId, Component themeName, List<DreamPage> pages,
+                       int baseResidue, Component insight, Component hint, List<Component> journal) {
+        this(deep, themeId, themeName, pages, baseResidue, insight, hint, journal, null);
+    }
+
     public boolean hasInsight() {
         return insight != null;
+    }
+
+    /** True when this night solved a reaction; the codex and the blueprint payout follow it. */
+    public boolean hasKnowledge() {
+        return knowledgeKey != null && !knowledgeKey.isBlank();
     }
 
     public boolean hasHint() {

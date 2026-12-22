@@ -5,6 +5,7 @@ import com.dreamcore.config.DreamConfig;
 import com.dreamcore.content.MemoryTag;
 import com.dreamcore.data.PlayerDreamData;
 import com.dreamcore.narration.DreamScript;
+import com.dreamcore.registry.Reaction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -78,6 +79,20 @@ public final class DreamSettlement {
             data.markUsed(memory.id());
         }
         data.noteDream(pending.day(), script.deep(), DreamConfig.deepSleepCost(), DreamConfig.napCost());
+        // A night that solved a reaction is pinned into the codex; neither a failure nor a nap counts.
+        boolean newKnowledge = !failure && script.hasKnowledge() && data.learn(script.knowledgeKey());
+        // Intel is worth nothing until it is asked about, so it arrives as a question rather than text.
+        boolean intel = newKnowledge && Reaction.byKey(script.knowledgeKey())
+                .map(reaction -> reaction.productKind() == Reaction.Kind.INTEL).orElse(false);
+        if (intel) {
+            data.addQuestions(1);
+        }
+        int shardsBefore = data.shards();
+        if (!failure && script.deep() && !script.hasInsight() && pending.memories().size() >= 2) {
+            // Two materials that did not react still left something behind to work with later.
+            data.addShards(DreamConfig.shardsPerFailedDeepDream());
+        }
+        int assembled = Shards.assemble(player, data);
         data.save(player);
 
         List<Component> summary = new ArrayList<>();
@@ -85,10 +100,20 @@ public final class DreamSettlement {
                 script.themeName(), residue));
         if (!failure && script.hasInsight()) {
             summary.add(Component.translatable("dreamcore.settle.insight", script.insight()));
+            if (newKnowledge) {
+                summary.add(Component.translatable("dreamcore.settle.codex", script.insight()));
+            }
+            if (intel) {
+                summary.add(Component.translatable("dreamcore.settle.intel", data.questions()));
+            }
         } else if (!failure && script.hasHint()) {
             summary.add(script.hint());
         } else if (failure) {
             summary.add(Component.translatable("dreamcore.settle.ashes"));
+        }
+        if (data.shards() != shardsBefore || assembled > 0) {
+            summary.add(Component.translatable("dreamcore.settle.shards", data.shards(),
+                    Math.max(1, DreamConfig.shardsPerMemory())));
         }
         if (!quiet) {
             summary.forEach(line -> player.sendSystemMessage(line.copy().withStyle(ChatFormatting.GRAY)));

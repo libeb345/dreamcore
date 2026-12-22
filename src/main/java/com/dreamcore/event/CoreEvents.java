@@ -6,6 +6,7 @@ import com.dreamcore.data.PlayerDreamData;
 import com.dreamcore.dream.DreamService;
 import com.dreamcore.dream.DreamSettlement;
 import com.dreamcore.dream.DreamTheatre;
+import com.dreamcore.dream.Leads;
 import com.dreamcore.registry.DreamEffects;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,27 +68,52 @@ public final class CoreEvents {
             return;
         }
         LAST_WAKE.put(player.getUUID(), ticks);
+        // A single-player sleep skips to dawn in one tick, so a pending picker is not cancelled here:
+        // the screen is still open and the answer is still worth waiting for.
+        Long layDown = LAY_DOWN.remove(player.getUUID());
         boolean dreamedWhileAsleep = DREAMED_THIS_SLEEP.remove(player.getUUID());
         if (dreamedWhileAsleep) {
             DreamService.wakeUp(player);
             return;
         }
-        Long layDown = LAY_DOWN.remove(player.getUUID());
         if (layDown != null && ticks - layDown <= DreamConfig.wakeFallbackTicks()
                 && !DreamService.isDreaming(player)) {
-            dreamOn(player);
+            dreamAfterSleep(player);
         }
     }
 
     /**
-     * The dreamer buff is the key to the dream screen. Without it a sleep is still a dream, but it is
-     * told frame by frame on the title layer and paid out when the player actually wakes.
+     * A deep sleep is drowsiness the player earned during the day, so it opens the screen on its own;
+     * the dreamer effect is only a way to force one early (testing, or a content mod's ritual).
      */
-    private static void dreamOn(ServerPlayer player) {
-        if (player.hasEffect(DreamEffects.DREAMER)) {
-            DreamService.begin(player, null, null);
+    private static boolean prefersDeep(ServerPlayer player) {
+        return player.hasEffect(DreamEffects.DREAMER)
+                || com.dreamcore.data.PlayerDreamData.load(player).canDreamDeep();
+    }
+
+    /**
+     * The night started while the player is still in bed: the script is told on the title layer and
+     * parked, and the payload waits for the wake-up event. Settling here instead would hand out the
+     * residue at bedtime and play the 醒 frame to someone who is still asleep.
+     */
+    private static void dreamInBed(ServerPlayer player) {
+        if (prefersDeep(player)) {
+            // The picker decides which memories go in; without a client that can draw it, offer()
+            // starts the night itself from the strongest material.
+            DreamService.offer(player);
         } else {
-            // The wake event is the only place a one-tick sleep is seen, so the whole night starts here.
+            DreamService.whisper(player);
+        }
+    }
+
+    /**
+     * A sleep that was already over by the time the tick poll looked: both beats are queued together
+     * because the waking has happened and nobody is going to wait in bed for the dream.
+     */
+    private static void dreamAfterSleep(ServerPlayer player) {
+        if (prefersDeep(player)) {
+            DreamService.offer(player);
+        } else {
             DreamService.whisperThenWake(player);
         }
     }
@@ -102,6 +128,10 @@ public final class CoreEvents {
             DREAMED_THIS_SLEEP.remove(player.getUUID());
             LAY_DOWN.remove(player.getUUID());
             LAST_WAKE.remove(player.getUUID());
+            DreamService.cancelSelection(player);
+            DreamService.clearLure(player);
+            // A content run cannot outlive its connection; the launcher has already paid it out.
+            DreamService.setRunInProgress(player, false);
             DreamService.forgetTextNight(player);
             if (DreamService.isDreaming(player)) {
                 DreamService.abandon(player);
@@ -157,6 +187,7 @@ public final class CoreEvents {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         DreamTheatre.tick(event.getServer());
+        DreamService.tick(event.getServer());
         if (!DreamConfig.ready()) {
             return;
         }
@@ -166,7 +197,17 @@ public final class CoreEvents {
         for (ServerPlayer player : players) {
             if (player.isSleeping() && LAY_DOWN.containsKey(player.getUUID())
                     && !DreamService.isDreaming(player) && DREAMED_THIS_SLEEP.add(player.getUUID())) {
-                dreamOn(player);
+                dreamInBed(player);
+            }
+        }
+
+        // Once a second is enough to notice a player walking onto a place a dream named.
+        if (ticks % 20 == 0) {
+            for (ServerPlayer player : players) {
+                PlayerDreamData data = PlayerDreamData.load(player);
+                if (!data.leads().isEmpty()) {
+                    Leads.checkArrival(player, data);
+                }
             }
         }
 
@@ -179,7 +220,7 @@ public final class CoreEvents {
         }
         int max = DreamConfig.drowsinessMax();
         for (ServerPlayer player : players) {
-            if (player.isSleeping() || DreamService.isDreaming(player)) {
+            if (player.isSleeping() || DreamService.isBusy(player)) {
                 continue;
             }
             PlayerDreamData data = PlayerDreamData.load(player);
