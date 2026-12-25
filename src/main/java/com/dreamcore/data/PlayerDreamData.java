@@ -40,6 +40,8 @@ public final class PlayerDreamData {
     public static final long TICKS_PER_DAY = 24000L;
     /** Plenty for one coordinate per knowledge entry; the cap only stops a runaway script. */
     private static final int MAX_LEADS = 32;
+    /** Bumped whenever the stored layout changes; a value below this is migrated on read. */
+    public static final int SCHEMA_VERSION = 1;
     private static final Map<UUID, PlayerDreamData> CACHE = new HashMap<>();
 
     private final Map<String, Integer> memories = new LinkedHashMap<>();
@@ -61,6 +63,8 @@ public final class PlayerDreamData {
     private final List<Lead> leads = new ArrayList<>();
     /** Intel the dream has not finished telling: each one is worth a question about the library. */
     private int questions;
+    /** What generation of the stored layout this library is written as. */
+    private int schemaVersion = SCHEMA_VERSION;
 
     /**
      * A place the waking world can be walked to.
@@ -153,6 +157,9 @@ public final class PlayerDreamData {
     /** Reads a library out of the compound it is stored in; separated so the format can be tested. */
     static PlayerDreamData decode(CompoundTag root, HolderLookup.Provider registries) {
         PlayerDreamData data = new PlayerDreamData();
+        // Absent means a save from before the stamp existed: its layout is the current one.
+        int schema = root.getInt("schemaVersion");
+        data.schemaVersion = schema > 0 ? schema : SCHEMA_VERSION;
         data.residue = root.getInt("residue");
         data.drowsiness = root.getInt("drowsiness");
         // Absent means never dreamed: day 0 is a real day and must not read as "no night yet".
@@ -207,6 +214,7 @@ public final class PlayerDreamData {
     /** Writes this library into a fresh compound; the inverse of {@link #decode}. */
     CompoundTag encode(HolderLookup.Provider registries) {
         CompoundTag root = new CompoundTag();
+        root.putInt("schemaVersion", schemaVersion);
         root.putInt("residue", residue);
         root.putInt("drowsiness", drowsiness);
         root.putLong("lastDreamDay", lastDreamDay);
@@ -239,6 +247,10 @@ public final class PlayerDreamData {
         }
         root.put("leads", places);
         return root;
+    }
+
+    public int schemaVersion() {
+        return schemaVersion;
     }
 
     /** Forgets every night this player ever had: memory cache, current tag and the legacy location. */

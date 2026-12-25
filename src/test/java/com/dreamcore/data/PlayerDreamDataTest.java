@@ -245,4 +245,18 @@ class PlayerDreamDataTest {
 
         assertEquals("第14夜：驯狼在灰烬森林里独自响了一声。", back.journal().get(0).getString());
     }
+
+    @Test
+    void theSavedFormatCarriesASchemaVersionAndLegacySavesStillRead() {
+        PlayerDreamData data = new PlayerDreamData();
+        data.remember("alpha");
+        CompoundTag root = data.encode(RegistryAccess.EMPTY);
+        assertEquals(PlayerDreamData.SCHEMA_VERSION, root.getInt("schemaVersion"));
+
+        root.remove("schemaVersion");
+        PlayerDreamData back = PlayerDreamData.decode(root, RegistryAccess.EMPTY);
+
+        assertEquals(PlayerDreamData.SCHEMA_VERSION, back.schemaVersion());
+        assertTrue(back.knows("alpha"), "a save from before the stamp keeps its library");
+    }
 }
