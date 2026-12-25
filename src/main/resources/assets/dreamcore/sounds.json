@@ -1,0 +1,20 @@
+{
+  "dream_enter": {
+    "subtitle": "subtitles.dreamcore.dream_enter",
+    "sounds": [
+      { "name": "minecraft:block.note_block.chime", "type": "event", "pitch": 0.8 }
+    ]
+  },
+  "dream_wake": {
+    "subtitle": "subtitles.dreamcore.dream_wake",
+    "sounds": [
+      { "name": "minecraft:block.beacon.activate", "type": "event" }
+    ]
+  },
+  "knowledge_found": {
+    "subtitle": "subtitles.dreamcore.knowledge_found",
+    "sounds": [
+      { "name": "minecraft:ui.toast.challenge_complete", "type": "event" }
+    ]
+  }
+}

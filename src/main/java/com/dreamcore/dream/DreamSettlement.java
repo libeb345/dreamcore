@@ -5,10 +5,12 @@ import com.dreamcore.config.DreamConfig;
 import com.dreamcore.content.MemoryTag;
 import com.dreamcore.data.PlayerDreamData;
 import com.dreamcore.narration.DreamScript;
+import com.dreamcore.registry.DreamSounds;
 import com.dreamcore.registry.Reaction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
@@ -86,6 +88,9 @@ public final class DreamSettlement {
                 .map(reaction -> reaction.productKind() == Reaction.Kind.INTEL).orElse(false);
         if (intel) {
             data.addQuestions(1);
+        }
+        if (newKnowledge) {
+            player.playNotifySound(DreamSounds.KNOWLEDGE_FOUND.get(), SoundSource.AMBIENT, 0.6F, 1.0F);
         }
         int shardsBefore = data.shards();
         if (!failure && script.deep() && !script.hasInsight() && pending.memories().size() >= 2) {

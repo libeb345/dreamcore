@@ -156,4 +156,32 @@ class LangCoverageTest {
         }
         return count;
     }
+
+    @Test
+    void everySoundHasASubtitleInBothLanguages() throws IOException {
+        Path relative = Path.of("src/main/resources/assets/dreamcore/sounds.json");
+        Path sounds = null;
+        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
+            Path candidate = dir.resolve(relative);
+            if (Files.isRegularFile(candidate)) {
+                sounds = candidate;
+                break;
+            }
+        }
+        assertTrue(sounds != null, "sounds.json not found");
+        String json = Files.readString(sounds, StandardCharsets.UTF_8);
+        for (var entry : com.dreamcore.registry.DreamSounds.SOUNDS.getEntries()) {
+            assertTrue(json.contains("\"" + entry.getId().getPath() + "\""),
+                    "sounds.json has no entry for " + entry.getId());
+        }
+        Matcher matcher = Pattern.compile("\"subtitle\"\s*:\s*\"([^\"]+)\"").matcher(json);
+        int count = 0;
+        while (matcher.find()) {
+            String key = matcher.group(1);
+            assertTrue(zh.containsKey(key), "missing from zh_cn: " + key);
+            assertTrue(en.containsKey(key), "missing from en_us: " + key);
+            count++;
+        }
+        assertEquals(com.dreamcore.registry.DreamSounds.SOUNDS.getEntries().size(), count);
+    }
 }

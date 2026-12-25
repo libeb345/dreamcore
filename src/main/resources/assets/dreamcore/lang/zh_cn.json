@@ -143,5 +143,8 @@
   "dreamcore.lead.bearing.north_west": "西北",
   "dreamcore.lead.dimension.minecraft.overworld": "主世界",
   "dreamcore.lead.dimension.minecraft.the_nether": "下界",
-  "dreamcore.lead.dimension.minecraft.the_end": "末地"
+  "dreamcore.lead.dimension.minecraft.the_end": "末地",
+  "subtitles.dreamcore.dream_enter": "入梦",
+  "subtitles.dreamcore.dream_wake": "醒来",
+  "subtitles.dreamcore.knowledge_found": "解出新的知识"
 }

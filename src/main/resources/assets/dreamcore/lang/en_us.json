@@ -143,5 +143,8 @@
   "dreamcore.lead.bearing.north_west": "north-west",
   "dreamcore.lead.dimension.minecraft.overworld": "the overworld",
   "dreamcore.lead.dimension.minecraft.the_nether": "the Nether",
-  "dreamcore.lead.dimension.minecraft.the_end": "the End"
+  "dreamcore.lead.dimension.minecraft.the_end": "the End",
+  "subtitles.dreamcore.dream_enter": "Dream begins",
+  "subtitles.dreamcore.dream_wake": "You wake",
+  "subtitles.dreamcore.knowledge_found": "New knowledge"
 }

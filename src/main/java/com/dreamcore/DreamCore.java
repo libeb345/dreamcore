@@ -2,6 +2,7 @@ package com.dreamcore;
 
 import com.dreamcore.net.ModPayloads;
 import com.dreamcore.registry.DreamEffects;
+import com.dreamcore.registry.DreamSounds;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -25,6 +26,7 @@ public class DreamCore {
         container.registerConfig(ModConfig.Type.COMMON, DreamConfig.COMMON_SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, DreamConfig.CLIENT_SPEC);
         DreamEffects.register(modBus);
+        DreamSounds.register(modBus);
         modBus.addListener(ModPayloads::register);
     }
 }

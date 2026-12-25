@@ -10,10 +10,12 @@ import com.dreamcore.narration.DreamNarrator;
 import com.dreamcore.narration.DreamRequest;
 import com.dreamcore.narration.DreamScript;
 import com.dreamcore.net.ModPayloads;
+import com.dreamcore.registry.DreamSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -395,6 +397,7 @@ public final class DreamService {
         SELECTING.remove(player.getUUID());
         RUNS.put(player.getUUID(), new Run(night.script(), night.memories(), night.day()));
         ModPayloads.sendScript(player, toPayload(night.script()));
+        player.playNotifySound(DreamSounds.DREAM_ENTER.get(), SoundSource.AMBIENT, 0.6F, 1.0F);
 
         String mood = night.memories().isEmpty() ? "dreamcore.msg.mood.empty"
                 : night.script().deep() ? "dreamcore.msg.mood.deep" : "dreamcore.msg.mood.nap";
@@ -436,6 +439,7 @@ public final class DreamService {
             return;
         }
         int residue = DreamSettlement.settle(player, 0, false, true);
+        player.playNotifySound(DreamSounds.DREAM_WAKE.get(), SoundSource.AMBIENT, 0.6F, 1.0F);
         DreamTheatre.playWake(player, script, residue);
     }
 
